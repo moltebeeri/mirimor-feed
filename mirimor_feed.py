@@ -124,6 +124,23 @@ def falte(zeile):
     return "\r\n".join(out + [akt])
 
 
+def kurzort(ort, titel):
+    """Ortschaft für den Betreff: 'Kriegliweg 40, 3074 Muri b.Bern / Parkplatz' -> 'Muri b.Bern'.
+    Leer, wenn sie schon im Titel steht."""
+    plz = re.search(r"\b\d{4}\s+([^\d,/]+)", ort)
+    kurz = plz[1] if plz else ort.split(" / ")[0].split(",")[-1]
+    kurz = re.sub(r"^in ", "", kurz.strip(" ."))
+    norm = lambda t: re.sub(r"[\W_]+", " ", re.sub(r"\bsaint\b", "st", t.lower())).strip()
+    drin = lambda t: f" {norm(t)} " in f" {norm(titel)} "
+    name = re.sub(r"\s+([A-Z]{2}|D)$", "", kurz)  # ohne Kanton
+    if not name or drin(name) or drin(norm(name).split()[-1]):
+        return ""
+    woerter = kurz.split()  # 'Park Seleger Moor Rifferswil' -> 'Rifferswil'
+    while len(woerter) > 1 and drin(woerter[0]):
+        woerter.pop(0)
+    return " ".join(woerter) if woerter[0][0].isupper() else kurz
+
+
 def vevents(termine, stempel):
     out = {}
     for t in termine:
@@ -134,6 +151,8 @@ def vevents(termine, stempel):
         notiz = extra + [r for r in t["rest"] if r != ort and not r.lower().startswith("anmeldung")]
         notiz = [n for n in notiz if n not in ("", ort)]
         summary = {"abgesagt": "ABGESAGT: "}.get(t["status"], "") + titel
+        kurz = kurzort(ort, titel)
+        if kurz: summary += " – " + kurz
         if t["status"] == "geplant": summary += " (geplant)"
         desc = "\n".join(notiz + t["links"] + ["", "Quelle: " + URL]).strip()
         for a, b in t["tage"]:
