@@ -5,14 +5,21 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
+  pages: write
+  id-token: write
 jobs:
   feed:
     runs-on: ubuntu-latest
+    environment:
+      name: github-pages
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: python3 mirimor_feed.py mirimor.ics
       - run: |
           git config user.name "feed-bot"
           git config user.email "feed-bot@users.noreply.github.com"
           git add mirimor.ics
           git diff --cached --quiet || (git commit -m "Feed aktualisiert" && git push)
+          mkdir -p _site && cp mirimor.ics _site/
+      - uses: actions/upload-pages-artifact@v5
+      - uses: actions/deploy-pages@v5
